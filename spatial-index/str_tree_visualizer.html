@@ -507,41 +507,68 @@ function srandom() {
 
 function generateGeometries(n, type) {
   _seed = Math.floor(Math.random() * 999999) + 1;
+
+  // Build 3–5 cluster centres, plus ~15% of geometries placed as loose outliers
+  const nClusters = Math.floor(srandom() * 3) + 3; // 3–5
+  const clusters = [];
+  for (let c = 0; c < nClusters; c++) {
+    clusters.push({
+      cx: srandom() * 760 + 120,
+      cy: srandom() * 580 + 120,
+      spread: srandom() * 60 + 30   // tight or loose cluster
+    });
+  }
+
+  // Box-Muller for approximate normal offset from cluster centre
+  function gaussian(std) {
+    const u = Math.max(1e-9, srandom()), v = srandom();
+    return std * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
   const geoms = [];
   for (let i = 0; i < n; i++) {
+    let ox, oy;
+
+    if (srandom() < 0.15) {
+      // Outlier — place anywhere on the canvas
+      ox = srandom() * 880 + 60;
+      oy = srandom() * 680 + 60;
+    } else {
+      // Assign to a random cluster
+      const cl = clusters[Math.floor(srandom() * nClusters)];
+      ox = cl.cx + gaussian(cl.spread);
+      oy = cl.cy + gaussian(cl.spread);
+      // Clamp to canvas
+      ox = Math.max(60, Math.min(940, ox));
+      oy = Math.max(60, Math.min(740, oy));
+    }
+
     let bbox, extra = {};
 
     if (type === 'points') {
-      const x = srandom() * 880 + 60;
-      const y = srandom() * 680 + 60;
-      bbox = { minX: x, minY: y, maxX: x, maxY: y };
+      bbox = { minX: ox, minY: oy, maxX: ox, maxY: oy };
       extra = { isPoint: true };
 
     } else if (type === 'lines') {
-      const x1 = srandom() * 860 + 60;
-      const y1 = srandom() * 660 + 60;
-      const len   = srandom() * 120 + 20;
+      const len   = srandom() * 100 + 15;
       const angle = srandom() * Math.PI * 2;
-      const x2 = x1 + Math.cos(angle) * len;
-      const y2 = y1 + Math.sin(angle) * len;
+      const x2 = ox + Math.cos(angle) * len;
+      const y2 = oy + Math.sin(angle) * len;
       bbox = {
-        minX: Math.min(x1, x2), minY: Math.min(y1, y2),
-        maxX: Math.max(x1, x2), maxY: Math.max(y1, y2)
+        minX: Math.min(ox, x2), minY: Math.min(oy, y2),
+        maxX: Math.max(ox, x2), maxY: Math.max(oy, y2)
       };
-      extra = { isLine: true, x1, y1, x2, y2 };
+      extra = { isLine: true, x1: ox, y1: oy, x2, y2 };
 
     } else { // polygons
-      const pcx = srandom() * 840 + 80;
-      const pcy = srandom() * 640 + 80;
-      const r   = srandom() * 45 + 15;
-      const nv  = Math.floor(srandom() * 4) + 4; // 4–7 vertices
-      // Generate a convex-ish polygon by evenly spacing angles + jitter
+      const r  = srandom() * 35 + 12;
+      const nv = Math.floor(srandom() * 4) + 4;
       const baseStep = (Math.PI * 2) / nv;
       const verts = [];
       for (let k = 0; k < nv; k++) {
         const a  = k * baseStep + srandom() * baseStep * 0.5;
         const ri = r * (0.65 + srandom() * 0.35);
-        verts.push({ x: pcx + Math.cos(a) * ri, y: pcy + Math.sin(a) * ri });
+        verts.push({ x: ox + Math.cos(a) * ri, y: oy + Math.sin(a) * ri });
       }
       bbox = {
         minX: Math.min(...verts.map(v => v.x)),
@@ -562,9 +589,9 @@ function generateGeometries(n, type) {
 // ═══════════════════════════════════════════════════════════════
 
 const state = {
-  n:           50,
+  n:           75,
   capacity:    10,
-  geoType:     'polygons',
+  geoType:     'points',
   geometries:  [],
   levels:      [],        // STR levels[0]=leaf nodes … levels[last]=root
   levelVisible:[],
