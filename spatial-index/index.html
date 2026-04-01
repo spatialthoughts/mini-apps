@@ -441,7 +441,7 @@ function buildSTRTree(geometries, M = 10) {
     const n = items.length;
     const P = Math.ceil(n / M);
     const S = Math.ceil(Math.sqrt(P));
-    const sliceCap = S * M;
+    const sliceCap = Math.ceil(n / S);
 
     // Sort all by x centroid
     const byX = [...items].sort((a, b) => cx(a) - cx(b));
@@ -945,7 +945,7 @@ function renderFormula() {
   while (cur > 0) {
     const P = Math.ceil(cur / M);
     const S = Math.ceil(Math.sqrt(P));
-    const sliceCap = S * M;
+    const sliceCap = Math.ceil(cur / S);
     const nodesOut = Math.ceil(cur / M);  // same as P
 
     lines += `<div class="f-row">
